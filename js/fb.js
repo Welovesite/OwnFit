@@ -10,7 +10,45 @@ import {
   serverTimestamp, writeBatch
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
-export const OWNER_EMAIL = 'douhaib01@gmail.com';
+// The super admin is recognised by a SHA-256 fingerprint of their email, so the address itself is not in the code.
+// The database rules and the Apps Script backend do the real check; this only decides which screens to show.
+const OWNER_HASH = 'c25978c2d9c1c9fd91062217605a01e1e8346d3f95dba0ec72dce2638eefea6b';
+function sha256(str) {
+  const K = [], H = [], frac = (x) => ((x - Math.floor(x)) * 4294967296) | 0;
+  for (let n = 2, c = 0; c < 64; n++) {
+    let prime = true;
+    for (let i = 2; i * i <= n; i++) if (n % i === 0) { prime = false; break; }
+    if (prime) { if (c < 8) H[c] = frac(Math.pow(n, 1 / 2)); K[c++] = frac(Math.pow(n, 1 / 3)); }
+  }
+  const bytes = new TextEncoder().encode(str), len = bytes.length;
+  const words = new Array(((len + 8) >> 6) * 16 + 16).fill(0);
+  for (let i = 0; i < len; i++) words[i >> 2] |= bytes[i] << (24 - (i % 4) * 8);
+  words[len >> 2] |= 0x80 << (24 - (len % 4) * 8);
+  words[words.length - 1] = len * 8;
+  const r = (x, y) => (x >>> y) | (x << (32 - y));
+  for (let j = 0; j < words.length; j += 16) {
+    const w = words.slice(j, j + 16);
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      if (i >= 16) {
+        const x = w[i - 15], y = w[i - 2];
+        w[i] = (w[i - 16] + (r(x, 7) ^ r(x, 18) ^ (x >>> 3)) + w[i - 7] + (r(y, 17) ^ r(y, 19) ^ (y >>> 10))) | 0;
+      }
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) | 0; });
+  }
+  return H.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+const ownerCache = new Map();
+export function isOwnerEmail(email) {
+  const e = String(email || '').trim().toLowerCase();
+  if (!e) return false;
+  if (!ownerCache.has(e)) ownerCache.set(e, sha256(e) === OWNER_HASH);
+  return ownerCache.get(e);
+}
 export const BACKEND = 'https://script.google.com/macros/s/AKfycby2CpAIINv7aZd5Cc-ybKLzv4Z1xzPfcyNkCdMBuYwiuhHhL-iEji66Bx1LpRkc-anhgg/exec';
 export const SHEET_URL = 'https://docs.google.com/spreadsheets/d/1_YXX0QjRIKNAize6-5PPredhPGxyvnr25WZ7dGVUKTE/edit';
 
@@ -35,7 +73,7 @@ export const $ = (id) => document.getElementById(id);
 export function esc(v) {
   return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-export function isOwner(user) { return !!user && user.email === OWNER_EMAIL && user.emailVerified; }
+export function isOwner(user) { return !!user && user.emailVerified === true && isOwnerEmail(user.email); }
 
 // Areas the super admin can switch on/off for each admin
 export const PERMS = [['users', 'Users & access'], ['sessions', 'Sessions & packages'], ['coaches', 'Coaches & website'], ['bookings', 'Bookings sheet'], ['applications', 'Coach applications']];

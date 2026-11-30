@@ -1,6 +1,6 @@
 import {
-  auth, db, $, esc, onAuthStateChanged, signOut, ensureProfile, roleOf, isOwner, fmtDate, remaining, friendlyError,
-  backend, SHEET_URL, OWNER_EMAIL, PERMS, ALL_PERMS, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc,
+  auth, db, $, esc, onAuthStateChanged, signOut, ensureProfile, roleOf, isOwner, isOwnerEmail, fmtDate, remaining, friendlyError,
+  backend, SHEET_URL, PERMS, ALL_PERMS, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc,
   serverTimestamp, writeBatch, query, where, profileComplete
 } from './fb.js';
 import { renderInsights, names as N } from './insights.js';
@@ -21,7 +21,7 @@ async function loadAll() {
   const people = can('users') || can('sessions');
   [users, coaches, packages, sessions] = await Promise.all([
     people ? all('users') : [], all('coaches'), people ? all('packages') : [], people ? all('sessions') : []]);
-  users = users.filter((u) => u.email !== OWNER_EMAIL); // the super admin never appears in lists
+  users = users.filter((u) => !isOwnerEmail(u.email)); // the super admin never appears in lists
   users.sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email)));
   coaches.sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || String(a.name).localeCompare(String(b.name)));
 }
