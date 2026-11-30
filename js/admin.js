@@ -517,7 +517,7 @@ async function publish() {
   });
   if (!confirm('Publish ' + live.length + ' coach' + (live.length === 1 ? '' : 'es') + ' to ownfit.ae?')) return;
   try {
-    await setDoc(doc(db, 'site', 'published'), { json: JSON.stringify(live), updatedAt: serverTimestamp(), by: me.email });
+    await setDoc(doc(db, 'site', 'published'), { json: JSON.stringify(live), updatedAt: serverTimestamp(), by: 'admin' });
     toast('Published! The website now shows ' + live.length + ' coaches.');
   } catch (x) { toast(friendlyError(x)); }
 }
